@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+  <h2>Soru Sor</h2>
+  <p>Cevaplar yalnızca SPK, Borsa İstanbul, mevzuat ve TCMB'nin 15 resmî belgesine dayanır.</p>
+  <form method="post">
+    <textarea name="question" rows="3" placeholder="Ör. Borsa yatırım fonu nedir?"></textarea>
+    <button type="submit">Sor</button>
+  </form>
+</div>
+
+{% if answer %}
+<div class="card">
+  <p><b>Soru:</b> {{ answer.question }} <small>(tür: {{ answer.type }})</small></p>
+  <p style="white-space: pre-wrap;">{{ answer.answer }}</p>
+  {% if answer.sources %}
+    <p><b>Kaynaklar:</b></p>
+    <ul>{% for s in answer.sources %}<li>{{ s }}</li>{% endfor %}</ul>
+  {% endif %}
+  <details><summary>Ajan izi (hangi ajan ne yaptı)</summary>
+    <ol>{% for step in answer.steps %}<li>{{ step }}</li>{% endfor %}</ol>
+  </details>
+  {% for w in answer.warnings %}<p class="warn">⚠ {{ w }}</p>{% endfor %}
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block content %}
+<form method="post" action="/sonuc">
+  <div class="card">
+    <h2>1. Gelir ve giderler (aylık, TL)</h2>
+    <label>Net gelir <input type="number" name="income" required min="0"></label>
+    <label>Düzenli giderler (kira, fatura, mutfak...) <input type="number" name="expenses" required min="0"></label>
+    <label>Borç / kredi ödemeleri <input type="number" name="debt_payment" value="0" min="0"></label>
+    <label>Elinizdeki birikim <input type="number" name="savings" value="0" min="0"></label>
+  </div>
+
+  <div class="card">
+    <h2>2. Hedef ve risk profili</h2>
+    {% for key, text, options in questions %}
+      <label>{{ text }}
+        <select name="{{ key }}">
+          {% for option, score in options %}<option value="{{ score }}">{{ option }}</option>{% endfor %}
+        </select>
+      </label>
+    {% endfor %}
+    <label>Bir yılda kabul edebileceğiniz en büyük kayıp
+      <select name="loss_tolerance">
+        {% for t in tolerances %}<option value="{{ t }}">%{{ t }}</option>{% endfor %}
+      </select>
+    </label>
+  </div>
+
+  <button type="submit">Hesapla</button>
+</form>
+{% endblock %}

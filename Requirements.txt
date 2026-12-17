@@ -1,0 +1,7 @@
+pymupdf
+sentence-transformers
+numpy
+ollama
+openpyxl
+flask
+requests

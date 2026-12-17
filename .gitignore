@@ -1,0 +1,19 @@
+# Resmî kurumların PDF'leri paylaşılmıyor (SPK kitapçıkları izinsiz çoğaltılamaz); linkler Kaynak.xlsx'te
+*.pdf
+Documents/
+
+# Kodla yeniden üretilebilen ara dosyalar
+Data/Processed/
+Data/Cleaned/
+Data/Chunks/
+Data/Embeddings_*/
+
+# Ortamlar ve önbellek
+.venv_turkembed/
+__pycache__/
+*.pyc
+
+# Yedek ve Word geçici dosyaları
+_Yedek_*/
+~$*
+Data/asistan.db

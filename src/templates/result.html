@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block content %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<div class="card">
+  <h2>1. Bütçe özeti</h2>
+  <table>
+    <tr><td>Aylık net gelir</td><td>{{ "{:,.0f}".format(budget.income) }} TL</td></tr>
+    <tr><td>Düzenli giderler</td><td>{{ "{:,.0f}".format(budget.expenses) }} TL</td></tr>
+    <tr><td>Borç ödemeleri</td><td>{{ "{:,.0f}".format(budget.debt_payment) }} TL</td></tr>
+    <tr><td><b>Aylık kalan</b></td><td><b>{{ "{:,.0f}".format(budget.monthly_left) }} TL</b></td></tr>
+    <tr><td>Acil durum fonu ihtiyacı (6 aylık gider)</td><td>{{ "{:,.0f}".format(budget.emergency_need) }} TL</td></tr>
+    <tr><td>Acil durum fonu açığı</td><td>{{ "{:,.0f}".format(budget.emergency_gap) }} TL</td></tr>
+    <tr><td><b>Aylık yatırıma ayrılabilir tutar</b></td><td><b>{{ "{:,.0f}".format(budget.monthly_investable) }} TL</b></td></tr>
+  </table>
+  <p><small>Aylık kalan tutarın tamamı yatırıma uygun sayılmaz: %20'si beklenmedik harcamalar için ayrılır.</small></p>
+  {% for w in budget.warnings %}<p class="warn">⚠ {{ w }}</p>{% endfor %}
+  <canvas id="budgetChart" height="110"></canvas>
+</div>
+
+<div class="card">
+  <h2>2. Risk profili</h2>
+  <p>Puan: {{ risk.score }} / {{ risk.max_score }} → <b>{{ risk.level }}</b> risk algısı.
+     Beyan edilen kayıp toleransı: <b>%{{ loss_tolerance }}</b></p>
+  <p><small>Risk profili senaryo seçmek için değil, olası kaybın toleransınızı aşıp aşmadığını göstermek için kullanılır.</small></p>
+</div>
+
+<div class="card">
+  <h2>3. Piyasa verisi</h2>
+  <table>
+    <tr><th>Gösterge</th><th>Değer</th><th>Kaynak</th><th>Tarih</th><th>Durum</th></tr>
+    {% for m in market %}
+    <tr>
+      <td>{{ m.name }}</td><td>{{ "{:,.2f}".format(m.value) }}</td><td>{{ m.source }}</td><td>{{ m.date }}</td>
+      <td>{% if m.fresh %}<span class="ok">güncel</span>{% else %}<span class="warn">güncel değil</span>{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+
+<div class="card">
+  <h2>4. Örnek senaryolar (1 yıl)</h2>
+  {% if scenarios %}
+  <p>Hesaplamada kullanılan tutar: <b>{{ "{:,.0f}".format(amount) }} TL</b>
+     (acil durum fonu dışındaki birikim + 12 aylık yatırıma ayrılabilir tutar)</p>
+  <table>
+    <tr><th>Senaryo</th><th>Beklenen getiri</th><th>Kötü durum (en kötü yıl)</th><th>İyi durum</th><th>Reel beklenen</th><th>Tolerans</th></tr>
+    {% for name, s in scenarios.items() %}
+    <tr>
+      <td>{{ name }}</td>
+      <td>%{{ "%.1f"|format(s.expected_return * 100) }}</td>
+      <td>%{{ "%.1f"|format(s.bad_return * 100) }} ({{ "{:,.0f}".format(s.bad_value) }} TL)</td>
+      <td>%{{ "%.1f"|format(s.good_return * 100) }}</td>
+      <td>{% if s.real_expected_return is defined %}%{{ "%.1f"|format(s.real_expected_return * 100) }}{% else %}-{% endif %}</td>
+      <td>{% if s.exceeds_tolerance %}<span class="warn">Olası kayıp (%{{ "%.1f"|format(s.possible_loss_percent) }}) toleransınızı aşıyor</span>{% else %}<span class="ok">Toleransın içinde</span>{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  <canvas id="scenarioChart" height="110"></canvas>
+  <canvas id="weightChart" height="110"></canvas>
+  <p><small>Getiri ve oynaklık değerleri geçmiş yıllara dayalı temsili varsayımlardır; getiri garantisi değildir.
+     Senaryolardan hiçbiri sizin için "en uygun" olarak seçilmemiştir. Reel getiri, piyasa verisi tablosundaki TÜFE ile hesaplanmıştır.</small></p>
+  {% else %}
+  <p class="warn">Yatırıma ayrılabilir tutar 0 olduğu için senaryo hesaplanmadı. Önce bütçe dengesi ve acil durum fonu tamamlanmalıdır.</p>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2>5. Açıklama</h2>
+  <p style="white-space: pre-wrap;">{{ explanation }}</p>
+  {% for w in explanation_warnings %}<p class="warn">⚠ {{ w }}</p>{% endfor %}
+</div>
+
+<script>
+new Chart(document.getElementById("budgetChart"), {
+  type: "bar",
+  data: {
+    labels: ["Gelir", "Giderler", "Borç", "Aylık kalan", "Yatırıma ayrılabilir"],
+    datasets: [{ label: "TL / ay", backgroundColor: "#1a5fb4",
+      data: {{ [budget.income, budget.expenses, budget.debt_payment, budget.monthly_left, budget.monthly_investable] | tojson }} }]
+  }
+});
+{% if scenarios %}
+const names = {{ scenarios.keys() | list | tojson }};
+new Chart(document.getElementById("scenarioChart"), {
+  type: "bar",
+  data: {
+    labels: names,
+    datasets: [
+      { label: "Kötü durum (TL)", backgroundColor: "#c01c28", data: {{ scenarios.values() | map(attribute="bad_value") | list | tojson }} },
+      { label: "Beklenen (TL)", backgroundColor: "#1a5fb4", data: {{ scenarios.values() | map(attribute="expected_value") | list | tojson }} },
+      { label: "İyi durum (TL)", backgroundColor: "#26a269", data: {{ scenarios.values() | map(attribute="good_value") | list | tojson }} }
+    ]
+  }
+});
+const assets = {{ assets | tojson }};
+const colors = ["#99c1f1", "#1a5fb4", "#e5a50a", "#c01c28"];
+new Chart(document.getElementById("weightChart"), {
+  type: "bar",
+  options: { scales: { x: { stacked: true }, y: { stacked: true, max: 100 } } },
+  data: {
+    labels: names,
+    datasets: assets.map((a, i) => ({
+      label: a, backgroundColor: colors[i],
+      data: {{ scenarios.values() | map(attribute="weights") | list | tojson }}.map(w => w[a] * 100)
+    }))
+  }
+});
+{% endif %}
+</script>
+{% endblock %}
